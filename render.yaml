@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: v2v-tech-showcase
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        value: "file:./dev.db"
+      - key: ADMIN_EMAIL
+        value: "admin@v2vtech.local"
+      - key: ADMIN_PASSWORD
+        sync: false

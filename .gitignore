@@ -1,0 +1,9 @@
+node_modules/
+.next/
+prisma/dev.db
+prisma/dev.db-journal
+public/thumbnails/
+public/v2v-thumbs/
+uploads/
+.env
+npm-debug.log*

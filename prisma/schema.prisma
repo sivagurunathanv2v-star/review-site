@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String          @id @default(cuid())
+  name           String
+  email          String          @unique
+  passwordHash   String
+  role           String          @default("USER") // "USER" | "ADMIN"
+  avatarUrl      String?
+  bio            String?
+  isActive       Boolean         @default(true)
+  resetToken     String?
+  resetTokenExp  DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  photos         Photo[]         @relation("UploadedPhotos")
+  reviews        Review[]
+  favourites     Favourite[]
+  helpfulVotes   HelpfulVote[]
+  photoViews     PhotoView[]
+  notifications  Notification[]
+  adminActions   AdminActivity[] @relation("AdminActor")
+
+  @@index([email])
+  @@index([role])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  icon        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  photos      Photo[]
+
+  @@index([slug])
+}
+
+model Collection {
+  id          String            @id @default(cuid())
+  name        String            @unique
+  slug        String            @unique
+  description String?
+  coverImage  String?
+  isFeatured  Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  photos      PhotoCollection[]
+
+  @@index([slug])
+  @@index([isFeatured])
+}
+
+model Photo {
+  id            String            @id @default(cuid())
+  title         String
+  description   String?
+  filename      String
+  storageKey    String            @unique // Relative path inside workspace; never exposed to clients
+  thumbnailUrl  String
+  mimeType      String
+  width         Int
+  height        Int
+  fileSize      Int
+  sha256        String
+  isDuplicate   Boolean           @default(false)
+  duplicateOfId String?
+  sourceFolder  String?
+  isFeatured    Boolean           @default(false)
+  isActive      Boolean           @default(true)
+  viewCount     Int               @default(0)
+  averageRating Float             @default(0)
+  reviewCount   Int               @default(0)
+  uploadedById  String?
+  categoryId    String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  uploadedBy    User?             @relation("UploadedPhotos", fields: [uploadedById], references: [id], onDelete: SetNull)
+  category      Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  collections   PhotoCollection[]
+  reviews       Review[]
+  favourites    Favourite[]
+  photoViews    PhotoView[]
+
+  @@index([sha256])
+  @@index([categoryId])
+  @@index([isFeatured])
+  @@index([isActive])
+  @@index([averageRating])
+  @@index([reviewCount])
+  @@index([viewCount])
+  @@index([createdAt])
+}
+
+model PhotoCollection {
+  photoId      String
+  collectionId String
+  assignedAt   DateTime   @default(now())
+
+  photo        Photo      @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@id([photoId, collectionId])
+  @@index([collectionId])
+}
+
+model Review {
+  id           String        @id @default(cuid())
+  rating       Int
+  title        String?
+  comment      String
+  status       String        @default("APPROVED") // "APPROVED" | "PENDING" | "REJECTED" | "HIDDEN"
+  helpfulCount Int           @default(0)
+  photoId      String
+  userId       String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  photo        Photo         @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  helpfulVotes HelpfulVote[]
+
+  @@unique([photoId, userId])
+  @@index([photoId, status])
+  @@index([userId])
+  @@index([helpfulCount])
+}
+
+model Favourite {
+  id        String   @id @default(cuid())
+  userId    String
+  photoId   String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, photoId])
+  @@index([userId])
+  @@index([photoId])
+}
+
+model HelpfulVote {
+  id        String   @id @default(cuid())
+  reviewId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, userId])
+  @@index([reviewId])
+  @@index([userId])
+}
+
+model PhotoView {
+  id         String   @id @default(cuid())
+  photoId    String
+  viewerHash String
+  userId     String?
+  createdAt  DateTime @default(now())
+
+  photo      Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([photoId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // "REVIEW" | "HELPFUL" | "MODERATION" | "SYSTEM"
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model AdminActivity {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  admin      User     @relation("AdminActor", fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([createdAt])
+}
